@@ -881,33 +881,98 @@ export async function exportUsbBundleInRust(profile: unknown, destination: strin
 
 function buildReadmeMd(state: AioState, crateName: string): string {
   const firmware = getActiveFirmware(state);
-  const enabledCount = getEnabledTweaks(state).length;
-  return `# ${crateName} (MZD-AIO rewritten in Rust + Tauri v2)
+  const enabledTweaks = getEnabledTweaks(state);
+  const tweakListMd =
+    enabledTweaks.length > 0
+      ? enabledTweaks
+          .map(
+            (t) =>
+              `- \`${t.code}\` **${t.name}** (*${t.englishName}*) — chế độ \`${
+                state.tweaks[t.id].mode
+              }\``
+          )
+          .join('\n')
+      : '- *(Chưa bật tweak chức năng nào)*';
 
-Dự án khung Rust Tauri v2 được sinh trực tiếp từ **MZD-AIO Rust Studio**.
+  return `# ${crateName} — MZD-AIO (Rust + Tauri v2)
 
-- Firmware mục tiêu: \`${firmware.version}\` (${firmware.region})
-- Số tweak đang bật: \`${enabledCount}\`
-- Chế độ mặc định: \`${state.executionMode}\`
-- Sao lưu \`/jci\`: \`${state.safety.backupJciBeforePatch ? 'Bật' : 'Tắt'}\`
-- Lưu ý USB autorun: ${firmware.requiresSerial ? '**Đã khóa (>= 59.00.502), cần ID7 Recovery hoặc Serial root**' : 'Hỗ trợ trực tiếp qua USB FAT32'}
+Dự án **Rust + Tauri v2** được sinh trực tiếp từ **MZD-AIO Rust Studio**, thiết kế lại công cụ cấu hình tweak Mazda Connect (CMU) từ Electron sang kiến trúc desktop gọn nhẹ và an toàn kiểu dữ liệu.
 
-## Yêu cầu môi trường build cục bộ
-- Rust toolchain (rustup, cargo >= 1.77)
-- Node.js >= 20 và npm
-- Tauri CLI v2 (\`cargo install tauri-cli --version "^2"\` hoặc \`npm i -D @tauri-apps/cli\`)
+## Thông tin cấu hình xuất ra
 
-## Chạy thử và đóng gói desktop
-\`\`\`bash
-npm install
-npx tauri dev
-npx tauri build
+- **Firmware mục tiêu:** \`${firmware.version}\` (${firmware.region})
+- **Trạng thái USB autorun:** ${
+    firmware.requiresSerial
+      ? '**Đã khóa (>= 59.00.502)** — yêu cầu ID7 Recovery cài sẵn hoặc Serial root'
+      : 'Hỗ trợ trực tiếp qua USB FAT32'
+  }
+- **Chế độ thực thi mặc định:** \`${state.executionMode}\`
+- **Sao lưu \`/jci\` trước khi vá:** \`${state.safety.backupJciBeforePatch ? 'Bật' : 'Tắt'}\`
+- **Kiểm tra dung lượng trống tối thiểu:** \`${state.safety.verifyFreeSpaceMb} MB\`
+- **Kiểm tra SHA-256:** \`${state.safety.requireChecksumVerification ? 'Bật' : 'Tắt'}\`
+- **Chế độ mô phỏng (\`DRY_RUN\`):** \`${state.safety.includeDryRunMode ? 'Bật' : 'Tắt'}\`
+- **Nhãn ổ USB FAT32:** \`${state.safety.usbVolumeLabel}\`
+
+## Danh sách tweaks đang kích hoạt (${enabledTweaks.length})
+
+${tweakListMd}
+
+## Kiến trúc thư mục
+
+\`\`\`text
+${crateName}/
+  src/
+    tauriBridge.ts            # Tầng gọi invoke() từ frontend sang Rust (@tauri-apps/api/core)
+  src-tauri/
+    Cargo.toml                # tauri v2, serde, sha2, hex, zip, thiserror
+    tauri.conf.json           # Cấu hình cửa sổ, CSP và build pipeline
+    capabilities/default.json # Phân quyền IPC tường minh theo Tauri v2
+    src/
+      main.rs                 # Entrypoint desktop binary
+      lib.rs                  # Đăng ký các #[tauri::command]
+      firmware_db.rs          # Bảng dữ liệu firmware CMU và cờ khóa USB
+      tweak_registry.rs       # Enum typed TweakId và snapshot cấu hình hiện tại
+      safety.rs               # Kiểm tra xung đột, verify_elf32_armv7() và sha256_hex()
+      script_builder.rs       # Bộ sinh autorun.sh / tweaks.sh chuẩn BusyBox
+      zip_packager.rs         # Đóng gói USB ZIP thật kèm checksums.sha256
+  templates/usb/              # Kịch bản USB mẫu đi kèm (autorun.sh, tweaks.sh, config/)
 \`\`\`
 
-## Lưu ý an toàn
-- Luôn kiểm tra \`checksums.sha256\` và định dạng USB về **FAT32** trước khi thử nghiệm.
+## Các Tauri v2 commands đã đăng ký
+
+- \`list_firmwares()\` — Trả về danh sách firmware CMU hỗ trợ và cờ \`requires_serial\`.
+- \`validate_profile_cmd(profile)\` — Kiểm tra xung đột tweak, ngưỡng dung lượng trống và cảnh báo v70.
+- \`preview_scripts(profile)\` — Sinh nội dung \`autorun.sh\`, \`tweaks.sh\`, và \`config.json\`.
+- \`export_usb_bundle(profile, destination)\` — Đóng gói tệp \`.zip\` kèm \`checksums.sha256\`.
+
+## Yêu cầu môi trường build cục bộ
+
+- **Rust toolchain:** \`rustup\`, \`cargo >= 1.77\`
+- **Node.js:** \`>= 20\` và \`npm\`
+- **Tauri CLI v2:** \`npm i -D @tauri-apps/cli\` hoặc \`cargo install tauri-cli --version "^2"\`
+- Thư viện hệ thống webview theo nền tảng (Linux: \`libwebkit2gtk-4.1-dev\`, \`libssl-dev\`, \`libayatana-appindicator3-dev\`, \`librsvg2-dev\`; Windows: C++ Build Tools & WebView2).
+
+## Chạy thử và đóng gói desktop
+
+\`\`\`bash
+npm install
+npx tauri dev       # Chạy thử chế độ phát triển
+npx tauri build     # Đóng gói bản cài đặt phát hành
+\`\`\`
+
+## Lưu ý về Android Auto (\`headunit\` ARMv7)
+
+- Công cụ **không** đóng gói sẵn tệp thực thi của bên thứ ba.
+- Nếu sử dụng Android Auto không chính thức trên firmware \`< 70.00\`, hãy dùng tệp \`headunit\` ARMv7 gốc và xác minh bằng hàm \`safety::verify_elf32_armv7(&bytes)\` trước khi đưa vào \`content/headunit/headunit\`.
+- Không cài chồng gói không chính thức lên firmware \`70.00.100+\` đã có CarPlay / Android Auto chính hãng.
+
+## An toàn & Khôi phục
+
+- Luôn định dạng USB về **FAT32** (2 GB – 32 GB) và kiểm tra \`sha256sum -c checksums.sha256\`.
+- Giữ nguyên thư mục \`backups/\` trên USB sau mỗi lần chạy để có thể hoàn tác bằng \`uninstall.sh\`.
 - Không rút USB khi màn hình CMU đang hiển thị thông báo cập nhật.
-- Bản build này cung cấp khung kiến trúc an toàn kiểu dữ liệu Rust và script mẫu chuẩn POSIX sh; hãy rà soát payload từng ứng dụng JCI trước khi flash trên xe thật.
+- Nếu màn hình treo logo, giữ tổ hợp nút **Mute + Nav + Back** trong 10 giây để ép khởi động lại CMU.
+- Bản build này cung cấp khung kiến trúc Rust và script mẫu POSIX sh; hãy rà soát kỹ payload JCI trước khi flash trên xe thực tế.
 `;
 }
 
