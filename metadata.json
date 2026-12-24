@@ -1,0 +1,6 @@
+{
+  "name": "MZD-AIO Rust Studio",
+  "description": "Trình cấu hình tweak Mazda Connect, kiểm tra an toàn firmware CMU, xem trước màn hình 800×480 và xuất mã nguồn Rust Tauri v2 kèm gói script USB autorun.sh dạng ZIP.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
