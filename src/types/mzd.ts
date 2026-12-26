@@ -1,4 +1,10 @@
-export type NavSection = 'firmware' | 'tweaks' | 'appearance' | 'safety' | 'code';
+export type NavSection =
+  | 'workflow'
+  | 'firmware'
+  | 'tweaks'
+  | 'appearance'
+  | 'safety'
+  | 'code';
 
 export type FirmwareRegion = 'EU' | 'NA' | 'JP' | 'ADR' | 'GLOBAL';
 

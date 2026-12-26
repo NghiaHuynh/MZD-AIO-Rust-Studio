@@ -1,10 +1,14 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
+  AlertTriangle,
+  CheckCircle2,
   Code2,
   Cpu,
   Download,
+  ListChecks,
   Menu,
   Palette,
+  ShieldAlert,
   ShieldCheck,
   SlidersHorizontal,
   X,
@@ -13,8 +17,10 @@ import { AppearanceView } from './components/AppearanceView';
 import { CodeExportView } from './components/CodeExportView';
 import { ExportModal } from './components/ExportModal';
 import { FirmwareView } from './components/FirmwareView';
+import { PipelineRibbon } from './components/PipelineRibbon';
 import { SafetyView } from './components/SafetyView';
 import { TweaksView } from './components/TweaksView';
+import { WorkflowView } from './components/WorkflowView';
 import { createInitialAioState } from './data/catalog';
 import { inspectHeadunitBinary } from './lib/elfInspector';
 import { generateAllFiles } from './lib/generator';
@@ -33,6 +39,7 @@ const STORAGE_STATE_KEY = 'mzd_aio_rust_studio_state_v1';
 const STORAGE_PRESETS_KEY = 'mzd_aio_rust_studio_presets_v1';
 
 const NAV_ITEMS: { id: NavSection; label: string; title: string; icon: typeof Cpu }[] = [
+  { id: 'workflow', label: 'Quy trình 5 bước', title: 'Quy trình từng bước & Kết quả cuối', icon: ListChecks },
   { id: 'firmware', label: 'Firmware', title: 'Tổng quan & Firmware', icon: Cpu },
   { id: 'tweaks', label: 'Tweaks cốt lõi', title: 'Cấu hình Tweaks', icon: SlidersHorizontal },
   { id: 'appearance', label: 'Giao diện CMU', title: 'Giao diện & Hình nền 800×480', icon: Palette },
@@ -70,7 +77,7 @@ function loadPresets(): SavedPreset[] {
 }
 
 export default function App() {
-  const [section, setSection] = useState<NavSection>('firmware');
+  const [section, setSection] = useState<NavSection>('workflow');
   const [state, setState] = useState<AioState>(loadInitialState);
   const [presets, setPresets] = useState<SavedPreset[]>(loadPresets);
   const [exportOpen, setExportOpen] = useState(false);
@@ -134,6 +141,41 @@ export default function App() {
 
   const currentNav = NAV_ITEMS.find((item) => item.id === section) ?? NAV_ITEMS[0];
   const errorCount = issues.filter((i) => i.severity === 'error').length;
+
+  const stepStatuses = useMemo((): Record<
+    Exclude<NavSection, 'workflow'>,
+    'ready' | 'warning' | 'error'
+  > => {
+    const fwStatus = activeFirmware.requiresSerial
+      ? 'error'
+      : activeFirmware.usbStatus === 'caution'
+      ? 'warning'
+      : 'ready';
+    const hasTweakErr = issues.some(
+      (i) =>
+        i.severity === 'error' &&
+        (i.id.startsWith('conflict-') ||
+          i.id === 'aa-v70-conflict' ||
+          i.id === 'aa-invalid-elf')
+    );
+    const hasTweakWarn = issues.some(
+      (i) =>
+        i.severity === 'warning' &&
+        (i.id.startsWith('fw-min-') ||
+          i.id === 'aa-missing-binary' ||
+          i.id === 'empty-selection')
+    );
+    const hasAnyErr = errorCount > 0;
+    const hasAnyWarn = issues.some((i) => i.severity === 'warning');
+
+    return {
+      firmware: fwStatus,
+      tweaks: hasTweakErr ? 'error' : hasTweakWarn ? 'warning' : 'ready',
+      appearance: state.theme.enabled ? 'ready' : 'warning',
+      safety: state.safety.backupJciBeforePatch ? 'ready' : 'warning',
+      code: hasAnyErr ? 'error' : hasAnyWarn ? 'warning' : 'ready',
+    };
+  }, [activeFirmware, errorCount, issues, state.safety.backupJciBeforePatch, state.theme.enabled]);
 
   function handleChangeFirmware(firmwareId: string) {
     setState((prev) => ({ ...prev, firmwareId }));
@@ -288,26 +330,80 @@ export default function App() {
         </button>
       </div>
 
-      <nav className="flex-1 p-3 space-y-1">
-        {NAV_ITEMS.map((item) => {
-          const Icon = item.icon;
-          const active = section === item.id;
-          return (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => selectSection(item.id)}
-              className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors whitespace-nowrap ${
-                active
-                  ? 'bg-[#C82333]/18 text-white'
-                  : 'text-[#94A3B8] hover:bg-[#1B212B] hover:text-[#F1F5F9]'
-              }`}
-            >
-              <Icon className={`w-4 h-4 shrink-0 ${active ? 'text-[#E03142]' : ''}`} />
-              <span className="truncate">{item.label}</span>
-            </button>
-          );
-        })}
+      <nav className="flex-1 p-3 space-y-3 overflow-y-auto">
+        <button
+          type="button"
+          onClick={() => selectSection('workflow')}
+          className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors whitespace-nowrap ${
+            section === 'workflow'
+              ? 'bg-[#C82333]/18 text-white'
+              : 'text-[#94A3B8] hover:bg-[#1B212B] hover:text-[#F1F5F9]'
+          }`}
+        >
+          <ListChecks
+            className={`w-4 h-4 shrink-0 ${section === 'workflow' ? 'text-[#E03142]' : ''}`}
+          />
+          <span className="truncate">Quy trình 5 bước</span>
+        </button>
+
+        {/* Connected vertical 5-step pipeline links */}
+        <div className="pt-2 border-t border-[#252C38]/70">
+          <p className="px-3 mb-2 text-[11px] font-medium text-[#64748B]">
+            Chuỗi thực hiện liên kết
+          </p>
+          <div className="relative">
+            {NAV_ITEMS.filter((item) => item.id !== 'workflow').map((item, idx, arr) => {
+              const stepId = item.id as Exclude<NavSection, 'workflow'>;
+              const active = section === item.id;
+              const activeIdx = arr.findIndex((x) => x.id === section);
+              const passed = activeIdx > idx;
+              const isLast = idx === arr.length - 1;
+              return (
+                <div key={item.id} className="relative flex items-stretch">
+                  <div className="w-7 shrink-0 flex flex-col items-center">
+                    <span
+                      className={`mt-2.5 w-5 h-5 rounded-full font-mono text-[10px] font-semibold flex items-center justify-center border tabular-nums z-10 transition-colors ${
+                        active
+                          ? 'bg-[#C82333] border-[#C82333] text-white'
+                          : passed
+                          ? 'bg-[#1B212B] border-[#C82333] text-[#F1F5F9]'
+                          : 'bg-[#0E1116] border-[#334155] text-[#94A3B8]'
+                      }`}
+                    >
+                      0{idx + 1}
+                    </span>
+                    {!isLast && (
+                      <span
+                        aria-hidden="true"
+                        className={`w-[2px] flex-1 min-h-[14px] ${
+                          passed ? 'bg-[#C82333]' : 'bg-[#252C38]'
+                        }`}
+                      />
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => selectSection(item.id)}
+                    className={`flex-1 flex items-center justify-between gap-2 px-2.5 py-2 mb-1 rounded-lg text-sm font-medium transition-colors whitespace-nowrap text-left ${
+                      active
+                        ? 'bg-[#C82333]/18 text-white'
+                        : 'text-[#94A3B8] hover:bg-[#1B212B] hover:text-[#F1F5F9]'
+                    }`}
+                  >
+                    <span className="truncate">{item.label}</span>
+                    {stepStatuses[stepId] === 'error' ? (
+                      <ShieldAlert className="w-3.5 h-3.5 text-[#EF4444] shrink-0" />
+                    ) : stepStatuses[stepId] === 'warning' ? (
+                      <AlertTriangle className="w-3.5 h-3.5 text-[#D97706] shrink-0" />
+                    ) : (
+                      <CheckCircle2 className="w-3.5 h-3.5 text-[#16A34A] shrink-0 opacity-75" />
+                    )}
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        </div>
       </nav>
 
       <div className="p-4 border-t border-[#252C38] space-y-1.5 text-xs text-[#64748B]">
@@ -381,6 +477,26 @@ export default function App() {
 
         {/* Main Viewport */}
         <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-[1320px] w-full mx-auto">
+          {section !== 'workflow' && (
+            <PipelineRibbon
+              currentSection={section}
+              stepStatuses={stepStatuses}
+              onNavigate={setSection}
+            />
+          )}
+
+          {section === 'workflow' && (
+            <WorkflowView
+              state={state}
+              activeFirmware={activeFirmware}
+              issues={issues}
+              generatedFiles={generatedFiles}
+              attachedHeadunit={attachedHeadunitMeta}
+              onNavigate={setSection}
+              onOpenExportModal={() => setExportOpen(true)}
+            />
+          )}
+
           {section === 'firmware' && (
             <FirmwareView
               state={state}
