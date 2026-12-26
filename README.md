@@ -1,216 +1,201 @@
+<div align="center">
+
 # MZD-AIO Rust Studio
 
-Ứng dụng web cho phép cấu hình các tweak **Mazda Connect (CMU)**, kiểm tra mức độ tương thích và an toàn firmware, xem trước trực quan màn hình `800×480`, xác minh nhị phân **Android Auto (`headunit` ARMv7)**, đồng thời **xuất trực tiếp bộ mã nguồn dự án Rust + Tauri v2** và **gói cài đặt USB (`autorun.sh`, `tweaks.sh`, `uninstall.sh`, `checksums.sha256`)** dưới dạng tệp `.zip`.
+**A web-based Mazda Connect (CMU) tweak configurator, 5-step connected build pipeline, 800×480 previewer, and Rust + Tauri v2 source code & USB ZIP generator.**
 
-Dự án được lấy cảm hứng từ [Trevelopment/MZD-AIO](https://github.com/Trevelopment/MZD-AIO) với mục tiêu thiết kế lại công cụ desktop từ Electron/AngularJS nặng nề sang kiến trúc **Rust + Tauri v2** gọn nhẹ và kiểm soát kiểu dữ liệu chặt chẽ.
+[English](README.md) · [Tiếng Việt](README.vi.md) · [简体中文](README.zh-CN.md) · [日本語](README.ja.md) · [Español](README.es.md)
 
----
-
-## Mục lục
-
-1. [Tính năng chính](#tính-năng-chính)
-2. [So sánh Electron cũ và Rust Tauri v2](#so-sánh-electron-cũ-và-rust-tauri-v2)
-3. [Bảng tương thích Firmware Mazda Connect](#bảng-tương-thích-firmware-mazda-connect)
-4. [Android Auto (`headunit` ARMv7) & Kiểm tra ELF32](#android-auto-headunit-armv7--kiểm-tra-elf32)
-5. [Cấu trúc các gói `.zip` xuất ra](#cấu-trúc-các-gói-zip-xuất-ra)
-6. [Chạy ứng dụng web cục bộ](#chạy-ứng-dụng-web-cục-bộ)
-7. [Biên dịch dự án Rust Tauri v2 sau khi xuất](#biên-dịch-dự-án-rust-tauri-v2-sau-khi-xuất)
-8. [Hướng dẫn tạo USB FAT32 & Khôi phục an toàn](#hướng-dẫn-tạo-usb-fat32--khôi-phục-an-toàn)
-9. [Ranh giới kỹ thuật & Tuyên bố miễn trừ](#ranh-giới-kỹ-thuật--tuyên-bố-miễn-trừ)
-10. [Tham khảo](#tham-khảo)
+</div>
 
 ---
 
-## Tính năng chính
+## About
 
-- **Tổng quan & Kiểm tra Firmware CMU**
-  - Hỗ trợ tra cứu và lựa chọn các mốc firmware phổ biến từ `55.00.753A` đến `70.00.367A`.
-  - Tự động phát hiện và cảnh báo rõ những phiên bản đã bị Mazda khóa thực thi `autorun.sh` qua cổng USB (`59.00.502+`).
-  - Hỗ trợ 3 chế độ thực thi kịch bản: **Cài đặt**, **Sao lưu**, và **Gỡ bỏ**.
-- **Cấu hình Tweaks cốt lõi (`T01` – `T12`)**
-  - Tắt cảnh báo khởi động (*No More Disclaimer*) kèm tùy chỉnh thời gian chờ.
-  - Bật cảm ứng khi xe chạy (*Touchscreen While Moving*).
-  - Ẩn dòng chữ cảnh báo camera lùi (*Disable Backup Camera Safety Text*).
-  - Đồng hồ tốc độ số (*Speedometer*) và phiên bản rút gọn trên thanh trạng thái (*Speedometer Lite*).
-  - Bỏ khung ảnh bìa album trống, cuộn vòng danh sách, tạm dừng khi tắt tiếng, sắp xếp/ẩn nguồn phát nhạc, khôi phục SSH an toàn.
-  - **T12 — Android Auto (`headunit` ARMv7)** kèm trình đính kèm tệp nhị phân gốc và kiểm tra kiến trúc ELF32 ARM.
-  - Tự động bắt xung đột chéo theo thời gian thực (ví dụ: *Speedometer* vs *Speedometer Lite*, *Audio Source Order* vs *Hide Unused Radio Sources*, hoặc Android Auto không chính thức trên firmware `v70+`).
-- **Giao diện CMU & Mô phỏng `800×480`**
-  - Xem trước trực tiếp màn hình Mazda Connect ở 3 chế độ: **Trang chủ**, **Speedometer**, và **Camera lùi**.
-  - Chọn bảng màu có sẵn (Soul Red, Deep Crystal, Amber Sport, Emerald Calm, Graphite Mono) hoặc tùy chỉnh màu nhấn HEX.
-  - Chọn hình nền preset hoặc tải ảnh cá nhân (PNG/JPG/WebP) — tự động cắt đúng tỷ lệ `800×480` PNG khi xuất gói USB.
-  - Tùy chỉnh thanh trạng thái trong suốt và ẩn khung ảnh album trống.
-- **Sao lưu, An toàn & Quản lý Preset**
-  - Tùy chọn sao lưu thư mục `/jci` gốc, sinh script `uninstall.sh`, kiểm tra dung lượng trống tối thiểu, chế độ chạy mô phỏng (`DRY_RUN=1`), ghi nhật ký `aio-install.log`, kiểm tra `SHA-256`, và giữ `ID7 Recovery`.
-  - Lưu, nạp và xóa preset cục bộ qua `localStorage`, hỗ trợ xuất/nhập tệp cấu hình `.json`.
-- **Trình xem mã & Đóng gói `.zip` phía trình duyệt**
-  - Duyệt toàn bộ tệp mã nguồn **Rust Tauri v2** và kịch bản **USB POSIX sh** được sinh động theo cấu hình hiện tại.
-  - Sao chép nhanh từng tệp hoặc tải lẻ trực tiếp.
-  - Đóng gói `.zip` thật ngay trên trình duyệt bằng `JSZip` kết hợp tính toán băm `SHA-256` thật bằng Web Crypto API — dữ liệu và ảnh nền không rời khỏi máy tính của bạn.
+**MZD-AIO Rust Studio** is a modern re-imagining of the classic [Trevelopment/MZD-AIO](https://github.com/Trevelopment/MZD-AIO) (Mazda All-in-One Tweaks) desktop app—moving away from a heavy Electron + AngularJS stack toward a lightweight, strongly typed **Rust + Tauri v2** architecture.
+
+Because browsers cannot compile native Rust binaries or write directly to a physical USB drive, this studio serves as an interactive configuration, validation, and packaging workspace. It lets you walk through a **connected 5-step pipeline (`01 → 05`)**, inspect every generated line of Rust and POSIX shell code, verify authentic user-supplied **ARMv7 ELF32 `headunit`** binaries for Android Auto, preview an `800×480` Mazda Connect screen, and export two real client-side `.zip` archives (`*_USB.zip` and `*-tauri-v2.zip`) with real `SHA-256` checksums.
+
+- **Stack:** React 19, TypeScript, Vite, Tailwind CSS v4, JSZip, Web Crypto API (SHA-256)
+- **Generated Target:** Rust + Tauri v2 (`serde`, `sha2`, `hex`, `zip`, `thiserror`) + BusyBox POSIX `sh`
+- **Privacy:** 100% client-side packaging—wallpapers, presets, and attached binaries never leave your browser
 
 ---
 
-## So sánh Electron cũ và Rust Tauri v2
+## Table of Contents
 
-| Tiêu chí | MZD-AIO gốc (Electron / AngularJS) | Bản viết lại Rust + Tauri v2 |
-| --- | --- | --- |
-| Kích thước bộ cài ước tính | ~110 – 180 MB (kèm Chromium) | ~8 – 18 MB (dùng WebView hệ thống) |
-| Kiểm tra xung đột tweak | Điều kiện JavaScript lỏng lẻo | Enum & struct Rust chặt chẽ |
-| Đóng gói & toàn vẹn tệp | Sao chép trực tiếp bằng Node `fs` | Crate `zip` + băm `sha2` (`checksums.sha256`) |
-| Kiểm tra nhị phân Android Auto | Không tích hợp parser trực tiếp | Kiểm tra header `ELF32 ARM (0x28)` trước khi đóng gói |
-| Bảo mật IPC | Quyền Node rộng trong renderer | Tauri v2 `capabilities/default.json` tường minh |
+1. [Key Features](#key-features)
+2. [Connected 5-Step Pipeline](#connected-5-step-pipeline)
+3. [Electron vs. Rust Tauri v2](#electron-vs-rust-tauri-v2)
+4. [Mazda Connect Firmware Matrix](#mazda-connect-firmware-matrix)
+5. [Android Auto (`headunit` ARMv7) & ELF32 Check](#android-auto-headunit-armv7--elf32-check)
+6. [Exported `.zip` Package Structure](#exported-zip-package-structure)
+7. [Run Locally & Build Tauri v2](#run-locally--build-tauri-v2)
+8. [USB FAT32 Safety & Recovery](#usb-fat32-safety--recovery)
+9. [Technical Boundaries & Disclaimer](#technical-boundaries--disclaimer)
+10. [References](#references)
 
 ---
 
-## Bảng tương thích Firmware Mazda Connect
+## Key Features
 
-Tra cứu phiên bản trên xe tại: **Settings → System → About → Version Information**.
+- **Connected 5-Step Workflow (`01 → 05`):** Continuous visual pipeline rail showing at every step what you selected, which files are packed right now, what gets handed off to the next step, and the final cumulative `.zip` deliverables.
+- **Firmware Safety & Matrix (`55.00.753A` – `70.00.367A`):** Flags firmware builds where Mazda patched direct USB `autorun.sh` execution (`59.00.502+`), and supports **Install**, **Backup-only**, and **Uninstall** execution modes.
+- **Core Tweaks (`T01` – `T12`):** *No More Disclaimer*, *Touchscreen While Moving*, *Disable Backup Camera Safety Text*, *Speedometer* & *Speedometer Lite*, *No Blank Album Art*, *List Loop*, *Pause On Mute*, *SSH Bringback*, *Audio Source Order*, *Hide Unused Radio Sources*, and *Android Auto (Headunit ARMv7)* with live conflict detection.
+- **CMU `800×480` Live Preview:** Interactive preview across **Home**, **Speedometer**, and **Backup Camera** views with color scheme presets, custom HEX accent picker, transparent status bar, blank album art toggle, and local wallpaper upload cropped to `800×480` PNG.
+- **Safety Policies & Local Presets:** `/jci` backup toggle, `uninstall.sh` generator, free-space guard, `DRY_RUN=1` simulation mode, USB log file, `SHA-256` manifest, `ID7 Recovery` check, and `localStorage` preset save/load + JSON import/export.
+- **Real Client-Side Code Inspector & ZIP Packager:** Browse and copy every generated file, download individual scripts, or export full USB and Rust Tauri v2 `.zip` archives with Web Crypto `SHA-256` digests.
 
-| Phiên bản | Khu vực / Năm | Trạng thái USB | Ghi chú |
+---
+
+## Connected 5-Step Pipeline
+
+| Step | Stage | Packed Artifacts Added | Handoff Effect |
 | --- | --- | --- | --- |
-| `55.00.753A` | GLOBAL · 2015 | Hỗ trợ USB trực tiếp | Nên sao lưu `/jci` gốc trước khi vá. |
-| `56.00.513B` | EU · 2016 | Hỗ trợ USB trực tiếp | Bản ổn định phổ biến, hỗ trợ cài `ID7 Recovery`. |
-| `58.00.250A` | NA · 2016 | Hỗ trợ USB trực tiếp | Khuyến nghị kiểm tra dung lượng trống `/jci` ≥ 64 MB. |
-| `59.00.443C` | GLOBAL · 2017 | Cần giữ ID7 Recovery | Bản cuối cùng cho phép chạy `autorun.sh` trực tiếp qua USB. |
-| `59.00.502A` | GLOBAL · 2017 | **Khóa USB** | Cần `ID7 Recovery` cài sẵn hoặc truy cập root qua cổng Serial (USB-to-TTL). |
-| `59.00.545A` | EU · 2018 | **Khóa USB** | Tương tự `59.00.502A`. |
-| `70.00.100A` | GLOBAL · 2018 | **Khóa USB** | Đã hỗ trợ CarPlay / Android Auto chính hãng (với cụm hub USB tương thích). |
-| `70.00.367A` | NA · 2019 | **Khóa USB** | Nên chạy chế độ Sao lưu / Dry-Run để kiểm tra script trước. |
+| `01` | Firmware & Mode | `firmware_db.rs`, `autorun.sh` header, `README_USB.txt` | Locks compatibility rules & USB warning flags |
+| `02` | Core Tweaks & AA | `tweaks.sh`, `tweak_registry.rs`, optional `content/headunit/headunit` | Validates conflicts & compiles typed tweak parameters |
+| `03` | CMU Appearance | `config/theme.css`, `content/background.png` (`800×480`) | Mirrors theme contrast & crops uploaded wallpaper |
+| `04` | Backup & Safety | `safety.rs`, `uninstall.sh`, `checksums.sha256`, space/dry-run guards | Protects `/jci` before patching & enables rollback |
+| `05` | Review & Export | `*_USB.zip` and `*-tauri-v2.zip` | Bundles both standalone deliverables locally |
 
 ---
 
-## Android Auto (`headunit` ARMv7) & Kiểm tra ELF32
+## Electron vs. Rust Tauri v2
 
-Vì ứng dụng web **không tự động tải hoặc nhúng sẵn tệp nhị phân thực thi của bên thứ ba**, khi bật tweak **T12 — Android Auto (Headunit ARMv7)** bạn cần tự cung cấp tệp `headunit` gốc (biên dịch cho kiến trúc ARM Cortex-A9 32-bit của Mazda CMU) từ máy tính:
-
-1. Mở mục **Tweaks cốt lõi → T12 Android Auto (Headunit ARMv7) → Tham số**.
-2. Nhấn **Chọn tệp headunit** và trỏ tới tệp nhị phân hợp lệ lấy từ cộng đồng mã nguồn mở (`Trevelopment/MZD-AIO` hoặc `gartnera/headunit`).
-3. Ứng dụng sẽ thực hiện ngay trên trình duyệt:
-   - Kiểm tra 4 byte magic ELF (`0x7F 0x45 0x4C 0x46`).
-   - Kiểm tra lớp `EI_CLASS = 1` (**32-bit**) và `e_machine = 0x28` (**ARM / ARMv7**).
-   - Tính mã băm **SHA-256** thật để hiển thị và ghi vào `checksums.sha256`.
-4. Khi chọn **Xuất gói ZIP → Gói USB Cài Đặt (.zip)**, tệp nhị phân sẽ được nhúng nguyên vẹn vào `content/headunit/headunit` với quyền thực thi Unix `755` và `tweaks.sh` sẽ tự sinh bước sao chép vào `/tmp/mnt/data_persist/dev/bin/headunit`.
-
-> **Lưu ý quan trọng:** Nếu xe đang chạy firmware **`70.00.100+`**, không nên cài chồng gói Android Auto không chính thức vì có thể xung đột với Apple CarPlay / Android Auto gốc của Mazda.
+| Criterion | Original MZD-AIO (Electron / AngularJS) | Rewritten Rust + Tauri v2 Target |
+| --- | --- | --- |
+| Estimated desktop installer | ~110 – 180 MB (bundled Chromium) | ~8 – 18 MB (system WebView) |
+| Conflict checking | Loose JS conditionals | Strongly typed Rust enums & structs |
+| Packaging & integrity | Direct Node `fs` copies | `zip` crate + `sha2` (`checksums.sha256`) |
+| Android Auto binary check | Not integrated | `ELF32 ARM (e_machine 0x28)` header check |
+| IPC security model | Broad renderer Node access | Explicit Tauri v2 `capabilities/default.json` |
 
 ---
 
-## Cấu trúc các gói `.zip` xuất ra
+## Mazda Connect Firmware Matrix
 
-### 1. Gói USB Cài Đặt (`<USB_LABEL>_<FIRMWARE>_USB.zip`)
+Check on your car via **Settings → System → About → Version Information**.
+
+| Firmware | Region / Year | USB Autorun | Notes |
+| --- | --- | --- | --- |
+| `55.00.753A` | GLOBAL · 2015 | Supported | Back up `/jci` before patching. |
+| `56.00.513B` | EU · 2016 | Supported | Popular stable build; supports `ID7 Recovery`. |
+| `58.00.250A` | NA · 2016 | Supported | Verify ≥ 64 MB free on `/jci`. |
+| `59.00.443C` | GLOBAL · 2017 | Caution (Keep ID7) | Final build allowing direct USB `autorun.sh`. |
+| `59.00.502A` | GLOBAL · 2017 | **Locked** | Requires pre-installed `ID7 Recovery` or Serial root. |
+| `59.00.545A` | EU · 2018 | **Locked** | Same restriction as `59.00.502A`. |
+| `70.00.100A` | GLOBAL · 2018 | **Locked** | Official CarPlay/AA supported with upgraded hub. |
+| `70.00.367A` | NA · 2019 | **Locked** | Use Backup-only / Dry-Run first to review scripts. |
+
+---
+
+## Android Auto (`headunit` ARMv7) & ELF32 Check
+
+This web app **does not** automatically fetch or bundle third-party executable binaries. To include Android Auto in **T12 — Android Auto (Headunit ARMv7)**:
+
+1. Obtain a legitimate ARMv7 Linux `headunit` binary from the community repositories (`Trevelopment/MZD-AIO` or `gartnera/headunit`).
+2. Open **Core Tweaks → T12 → Parameters → Choose headunit file**.
+3. The studio inspects the binary right in your browser:
+   - ELF magic bytes (`0x7F 0x45 0x4C 0x46`)
+   - `EI_CLASS = 1` (32-bit) and `e_machine = 0x28` (ARM / ARMv7 Cortex-A9)
+   - Real `SHA-256` checksum
+4. Exporting the USB ZIP embeds the authentic file at `content/headunit/headunit` with Unix permission `755` and adds the deployment hook in `tweaks.sh`.
+
+> Do not install unofficial Android Auto tweaks on top of **`70.00.100+`** firmwares that ship official CarPlay / Android Auto.
+
+---
+
+## Exported `.zip` Package Structure
+
+### 1. USB Installer Bundle (`<USB_LABEL>_<FIRMWARE>_USB.zip`)
 
 ```text
-autorun.sh                    # Điểm khởi chạy chuẩn POSIX sh (BusyBox ash)
-tweaks.sh                     # Script thực thi tuần tự các tweak và giao diện đã chọn
-uninstall.sh                  # Script hoàn tác từ bản sao lưu /jci mới nhất (tùy chọn)
-checksums.sha256              # Manifest SHA-256 cho toàn bộ tệp trong gói
-README_USB.txt                # Hướng dẫn nhanh khi chép lên USB FAT32
+autorun.sh
+tweaks.sh
+uninstall.sh                  # optional rollback script
+checksums.sha256              # real SHA-256 manifest
+README_USB.txt
 config/
-  mzd-aio-config.json         # Bản lưu cấu hình JSON
-  theme.css                   # CSS tùy chỉnh bảng màu, thanh trạng thái, album art
+  mzd-aio-config.json
+  theme.css
 content/
-  background.png              # Hình nền đã chuẩn hóa kích thước 800×480 PNG
-  headunit/
-    headunit                  # Nhị phân ARMv7 (chỉ có khi bạn đính kèm ở T12)
+  background.png              # normalized 800×480 PNG
+  headunit/headunit           # included only if attached in T12
 ```
 
-### 2. Dự án Rust Tauri v2 (`<project-name>-tauri-v2.zip`)
+### 2. Rust Tauri v2 Project (`<project-name>-tauri-v2.zip`)
 
 ```text
 <project-name>/
   README.md
-  src/
-    tauriBridge.ts            # Tầng gọi invoke() từ React sang Rust (@tauri-apps/api/core)
+  src/tauriBridge.ts          # @tauri-apps/api/core invoke() wrapper
   src-tauri/
-    Cargo.toml                # Khai báo tauri v2, serde, sha2, hex, zip, thiserror
-    tauri.conf.json           # Cấu hình cửa sổ, CSP và build pipeline
-    capabilities/
-      default.json            # Phân quyền command tường minh theo chuẩn Tauri v2
+    Cargo.toml
+    tauri.conf.json
+    capabilities/default.json
     src/
-      main.rs                 # Entrypoint binary desktop
-      lib.rs                  # Đăng ký các #[tauri::command]
-      firmware_db.rs          # Bảng dữ liệu firmware CMU và cờ khóa USB
-      tweak_registry.rs       # Enum typed TweakId và snapshot cấu hình hiện tại
-      safety.rs               # Kiểm tra xung đột, verify_elf32_armv7() và sha256_hex()
-      script_builder.rs       # Bộ sinh autorun.sh / tweaks.sh trong Rust
-      zip_packager.rs         # Đóng gói USB ZIP thật kèm checksums.sha256
-  templates/usb/              # Bản sao các script và cấu hình USB đi kèm
+      main.rs
+      lib.rs                  # #[tauri::command] handlers
+      firmware_db.rs
+      tweak_registry.rs
+      safety.rs               # validate_profile, verify_elf32_armv7, sha256_hex
+      script_builder.rs
+      zip_packager.rs
+  templates/usb/
 ```
 
 ---
 
-## Chạy ứng dụng web cục bộ
+## Run Locally & Build Tauri v2
 
-### Yêu cầu
-- **Node.js** `>= 20`
-- **npm** (hoặc pnpm/bun tương thích)
-
-### Cài đặt & Chạy chế độ phát triển
+### Run this web studio
 
 ```bash
 npm install
 npm run dev
 ```
 
-Mở trình duyệt tại địa chỉ cục bộ do Vite hiển thị (mặc định `http://localhost:3000` hoặc `http://localhost:5173`).
-
-### Kiểm tra kiểu TypeScript & Đóng gói bản web
+Verify types and build:
 
 ```bash
 npm run lint
 npm run build
 ```
 
----
+### Compile the exported Rust Tauri v2 desktop app
 
-## Biên dịch dự án Rust Tauri v2 sau khi xuất
-
-Sau khi tải `<project-name>-tauri-v2.zip` và giải nén:
-
-### Yêu cầu môi trường
-- **Rust toolchain** (`rustup`, `cargo >= 1.77`)
-- **Node.js** `>= 20` và **npm**
-- **Tauri CLI v2** (`npm i -D @tauri-apps/cli` hoặc `cargo install tauri-cli --version "^2"`)
-- Các thư viện hệ thống theo nền tảng (trên Linux: `libwebkit2gtk-4.1-dev`, `libssl-dev`, `libayatana-appindicator3-dev`, `librsvg2-dev`; trên Windows: Microsoft C++ Build Tools & WebView2).
-
-### Khởi chạy & Đóng gói desktop
+Requirements: Rust (`cargo >= 1.77`), Node.js (`>= 20`), Tauri CLI v2, and platform webview libraries.
 
 ```bash
 cd <project-name>
 npm install
-npx tauri dev       # Chạy thử cửa sổ desktop
-npx tauri build     # Đóng gói bản cài đặt phát hành (Windows/macOS/Linux)
+npx tauri dev
+npx tauri build
 ```
 
 ---
 
-## Hướng dẫn tạo USB FAT32 & Khôi phục an toàn
+## USB FAT32 Safety & Recovery
 
-1. Sử dụng USB Flash Drive dung lượng `2 GB – 32 GB`, định dạng chuẩn **FAT32**, đặt nhãn trùng với cấu hình (mặc định `MZD_AIO_RS`).
-2. Giải nén toàn bộ nội dung gói **`*_USB.zip`** vào **thư mục gốc** của USB.
-3. Kiểm tra toàn vẹn trước khi cắm lên xe:
-   ```bash
-   sha256sum -c checksums.sha256
-   ```
-4. Nên chạy thử ở chế độ **`DRY_RUN=1`** trước khi bật ghi thật nếu bạn mới tùy biến script.
-5. Rút toàn bộ thiết bị USB khác trên xe, cắm USB đã chuẩn bị, bật khóa điện **ACC** và chờ thông báo hoàn tất. **Không rút USB giữa chừng.**
-6. **Hoàn tác / Khôi phục:**
-   - Giữ lại thư mục `backups/` sinh ra trên USB sau mỗi lần chạy.
-   - Chuyển chế độ ở trang **Firmware** sang **Gỡ bỏ** để xuất gói hoàn tác chạy `uninstall.sh`.
-   - Nếu màn hình CMU bị treo logo, giữ tổ hợp nút **`Mute + Nav + Back`** trong 10 giây để ép khởi động lại cứng.
+1. Format a `2 GB – 32 GB` USB flash drive as **FAT32** matching your configured volume label (default `MZD_AIO_RS`).
+2. Extract the contents of `*_USB.zip` into the **root** directory of the USB drive.
+3. Verify integrity before use: `sha256sum -c checksums.sha256`.
+4. Test with **`DRY_RUN=1`** first when customizing scripts.
+5. Unplug all other USB devices, insert the drive, turn ignition to **ACC**, and wait for completion—never pull the drive mid-run.
+6. Keep the `backups/` directory to roll back with `uninstall.sh`. If the CMU hangs on boot, hold **`Mute + Nav + Back`** for 10 seconds for a hard reboot.
 
 ---
 
-## Ranh giới kỹ thuật & Tuyên bố miễn trừ
+## Technical Boundaries & Disclaimer
 
-- Ứng dụng web **không thể** tự biên dịch nhị phân Rust gốc hay ghi trực tiếp lên cổng USB vật lý từ trình duyệt. Công cụ chịu trách nhiệm cấu hình, xác thực, sinh mã nguồn **Rust Tauri v2**, kiểm tra tệp nhị phân **ELF32 ARMv7** do người dùng cung cấp và đóng gói tệp `.zip`.
-- Các script sinh ra (`autorun.sh`, `tweaks.sh`, `uninstall.sh`) là kịch bản chuẩn POSIX sh / khung mẫu minh bạch; hãy rà soát kỹ payload từng ứng dụng JCI trước khi áp dụng lên xe thực tế.
-- Mọi thao tác can thiệp phần mềm CMU trên xe đều tiềm ẩn rủi ro mất bảo hành hoặc treo hệ thống (bootloop/brick) nếu chọn sai firmware hoặc gián đoạn nguồn điện. Người dùng tự chịu trách nhiệm khi thực hiện trên thiết bị thực.
+- This web tool handles configuration, conflict validation, ELF32 inspection of user-supplied `headunit` binaries, Rust Tauri v2 source generation, and `.zip` packaging. Compiling native binaries and flashing hardware must be performed locally.
+- Generated shell scripts are transparent POSIX `sh` templates; carefully inspect all JCI payloads before running on a real vehicle.
+- Modifying vehicle infotainment firmware carries inherent risks (warranty loss, bootloop, or brick). Use entirely at your own risk.
 
 ---
 
-## Tham khảo
+## References
 
-- [Trevelopment/MZD-AIO](https://github.com/Trevelopment/MZD-AIO) — Dự án Mazda Connect All-in-One Tweaks gốc.
-- [gartnera/headunit](https://github.com/gartnera/headunit) — Mã nguồn Android Auto Headunit cộng đồng cho ARMv7/Linux.
-- [Tauri v2 Documentation](https://v2.tauri.app/) — Tài liệu chính thức về kiến trúc, IPC commands và Capabilities của Tauri v2.
+- [Trevelopment/MZD-AIO](https://github.com/Trevelopment/MZD-AIO) — Original Mazda Connect All-in-One Tweaks
+- [gartnera/headunit](https://github.com/gartnera/headunit) — Community Android Auto Headunit source for ARMv7 Linux
+- [Tauri v2 Documentation](https://v2.tauri.app/) — Architecture, IPC commands, and Capabilities

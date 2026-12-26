@@ -5,6 +5,7 @@ import {
   Code2,
   Cpu,
   Download,
+  Info,
   ListChecks,
   Menu,
   Palette,
@@ -13,6 +14,7 @@ import {
   SlidersHorizontal,
   X,
 } from 'lucide-react';
+import { AboutModal } from './components/AboutModal';
 import { AppearanceView } from './components/AppearanceView';
 import { CodeExportView } from './components/CodeExportView';
 import { ExportModal } from './components/ExportModal';
@@ -81,6 +83,7 @@ export default function App() {
   const [state, setState] = useState<AioState>(loadInitialState);
   const [presets, setPresets] = useState<SavedPreset[]>(loadPresets);
   const [exportOpen, setExportOpen] = useState(false);
+  const [aboutOpen, setAboutOpen] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const [attachedHeadunitMeta, setAttachedHeadunitMeta] =
@@ -419,6 +422,17 @@ export default function App() {
           <span>Tauri target</span>
           <span className="text-[#CBD5E1]">v2.x</span>
         </div>
+        <button
+          type="button"
+          onClick={() => {
+            setAboutOpen(true);
+            setMobileNavOpen(false);
+          }}
+          className="mt-2 pt-2 border-t border-[#252C38]/70 w-full flex items-center gap-2 text-xs font-medium text-[#94A3B8] hover:text-[#F1F5F9] transition-colors"
+        >
+          <Info className="w-3.5 h-3.5 shrink-0" />
+          <span>Giới thiệu (About)</span>
+        </button>
       </div>
     </div>
   );
@@ -564,6 +578,9 @@ export default function App() {
         onClose={() => setExportOpen(false)}
         onSuccess={notify}
       />
+
+      {/* About Modal */}
+      <AboutModal open={aboutOpen} onClose={() => setAboutOpen(false)} />
 
       {/* Toast Notification */}
       {toast && (
